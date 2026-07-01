@@ -1,0 +1,23 @@
+cff-version: 1.2.0
+title: "ConotoxinBenchmark: Reproducible Snakemake workflow for systematic benchmarking of transcriptomic assemblers on conotoxin RNA-seq"
+message: "If you use this software, please cite it as below."
+type: software
+authors:
+  - given-names: "Ricardo"
+    family-names: "Gomez-Reyes"
+    email: "rgomez41@uabc.edu.mx"
+    affiliation: "Universidad Autonoma de Baja California (UABC)"
+    # orcid: "https://orcid.org/0000-0000-0000-0000"   # TODO: complete
+repository-code: "https://github.com/<org>/ConotoxinBenchmark"        # TODO: set org/user
+url: "https://github.com/<org>/ConotoxinBenchmark"
+license: MIT
+keywords:
+  - bioinformatics
+  - snakemake
+  - de-novo-transcriptome-assembly
+  - conotoxin
+  - benchmark
+  - FAIR
+version: "0.1.0"
+date-released: "2026-06-26"
+# DOI is populated automatically by Zenodo on first release.

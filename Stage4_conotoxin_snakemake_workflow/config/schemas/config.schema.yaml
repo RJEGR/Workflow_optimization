@@ -1,0 +1,131 @@
+# JSON Schema (draft 2020-12) for config.yaml.
+# Validated automatically by the Snakefile via snakemake.utils.validate().
+# Snakemake >= 9 uses the 2020-12 validator by default. Constructs used below
+# (type, required, properties, additionalProperties, enum, pattern, minimum,
+# maximum, items, minItems, format) are all valid in 2020-12.
+$schema: "https://json-schema.org/draft/2020-12/schema"
+type: object
+required: [conoserver, filters]
+properties:
+  conoserver:
+    type: object
+    required: [url, version]
+    properties:
+      url:
+        type: string
+        format: uri
+        description: "Canonical upstream URL for the gzipped ConoServer XML."
+      version:
+        type: string
+        pattern: "^[A-Za-z0-9._-]+$"
+        description: "Snapshot label; becomes a path wildcard. No whitespace."
+      expected_sha256:
+        type: string
+        pattern: "^([a-f0-9]{64})?$"
+        description: "Optional sha256 to assert immutability of the snapshot."
+      local_source:
+        type: string
+        description: >
+          Optional path (absolute, or relative to the workdir) to a local
+          ConoServer XML file (.xml or .xml.gz). If present and the file
+          exists, it is used INSTEAD of downloading from `url`. Lets the
+          pipeline run fully offline against a pre-validated snapshot.
+  filters:
+    type: object
+    required:
+      - min_nucleotide_length
+      - require_methionine_start
+      - drop_patent_records
+      - forbid_ambiguous_bases
+    properties:
+      min_nucleotide_length:
+        type: integer
+        minimum: 1
+      require_methionine_start: { type: boolean }
+      drop_patent_records:      { type: boolean }
+      forbid_ambiguous_bases:   { type: boolean }
+    additionalProperties: false
+  # Downstream stages may extend the schema as agents 2..6 come online.
+  sampling:   { type: object }
+  simulation:
+    type: object
+    # An empty object is allowed while Stage 3 is pending, but as soon as `art`
+    # or `coverage` appears, we validate their internal structure.
+    properties:
+      art:
+        type: object
+        required:
+          - seq_sys
+          - read_length
+          - paired_end
+          - mean_fragment
+          - sd_fragment
+          - insertion_rate_r1
+          - insertion_rate_r2
+          - deletion_rate_r1
+          - deletion_rate_r2
+        properties:
+          seq_sys:
+            type: string
+            enum: ["GA1","GA2","HS10","HS20","HS25","HSXn","HSXt","MinS","MSv1","MSv3","NS50"]
+          read_length:       { type: integer, minimum: 25, maximum: 300 }
+          paired_end:        { type: boolean }
+          mean_fragment:     { type: integer, minimum: 50 }
+          sd_fragment:       { type: integer, minimum: 1 }
+          insertion_rate_r1: { type: number, minimum: 0, maximum: 0.1 }
+          insertion_rate_r2: { type: number, minimum: 0, maximum: 0.1 }
+          deletion_rate_r1:  { type: number, minimum: 0, maximum: 0.1 }
+          deletion_rate_r2:  { type: number, minimum: 0, maximum: 0.1 }
+          mask_n_freq:       { type: integer, minimum: 0 }
+          no_aln:            { type: boolean }
+          emit_sam:          { type: boolean }
+        additionalProperties: false
+      coverage:
+        type: object
+        required: [canonical]
+        properties:
+          canonical: { type: integer, minimum: 1 }
+        additionalProperties: false
+      seed:
+        type: object
+        required: [base, strategy_offset]
+        properties:
+          base: { type: integer }
+          strategy_offset:
+            type: object
+            required: [s0_vfold_random, s1_loso, s3_nri]
+            properties:
+              s0_vfold_random: { type: integer }
+              s1_loso:         { type: integer }
+              s3_nri:          { type: integer }
+            additionalProperties: false
+        additionalProperties: false
+      invariants:
+        type: object
+        required: [read_count_lower_slack_pct, read_count_upper_slack_pct]
+        properties:
+          read_count_lower_slack_pct: { type: number, minimum: 0, maximum: 100 }
+          read_count_upper_slack_pct: { type: number, minimum: 0, maximum: 100 }
+        additionalProperties: false
+      titration:
+        type: object
+        required: [enabled, coverages, strategies]
+        properties:
+          enabled:  { type: boolean }
+          coverages:
+            type: array
+            items: { type: integer, minimum: 1 }
+            minItems: 1
+          strategies:
+            type: array
+            items:
+              type: string
+              enum: ["s0_vfold_random", "s1_loso", "s3_nri"]
+            minItems: 1
+          emit_depth_files: { type: boolean }
+        additionalProperties: false
+    additionalProperties: false
+  assembly:   { type: object }
+  accuracy:   { type: object }
+  analysis:   { type: object }
+additionalProperties: true

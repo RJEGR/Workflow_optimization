@@ -1,0 +1,42 @@
+name: "S3 low-NRI bin power analysis"
+description: "Track work on enlarging the held-out set in the low-NRI bins (30-60%)."
+title: "[STAGE2-S3] Low-NRI bin: <bin range> needs more held-out sequences"
+labels: ["stage:02-sampling", "type:underpowered-bin", "priority:methodology"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Per STRATEGY_1_AND_3_CONTEXT §5.2: the low-NRI bins [30,50), [50,60),
+        [60,70) currently contain only 2-16 held-out sequences per assembler.
+        A sensitivity of 1.00 over n=2 is not evidence. This template tracks
+        proposals to enlarge those bins (e.g. by adding lower-threshold MMseqs2
+        clustering passes or by injecting decoy sequences with controlled NRI).
+
+  - type: input
+    id: bin
+    attributes:
+      label: "Bin (NRI range)"
+      placeholder: "[30, 50)"
+    validations:
+      required: true
+
+  - type: input
+    id: current_n
+    attributes:
+      label: "Current n_test per assembler in this bin"
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: "Proposed enlargement mechanism"
+    validations:
+      required: true
+
+  - type: textarea
+    id: cost
+    attributes:
+      label: "Expected cost (Stage 3 simulation + Stage 4 assembly)"
+    validations:
+      required: false

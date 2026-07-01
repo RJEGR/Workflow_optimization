@@ -1,0 +1,3 @@
+canonical_label	alias_regex	source	pmid_or_doi	notes
+Divergent	^Divergent.*$	Lavergne_2013	24279598	Regroup all 'Divergent-*' variants into a single Divergent cohort (matches legacy LOSO_conoServerDB.R behaviour).
+UNCLASSIFIED	^$	internal	NA	Empty / NA geneSuperfamily -> UNCLASSIFIED; never held out by LOSO.

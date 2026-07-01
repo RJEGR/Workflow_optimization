@@ -1,0 +1,24 @@
+# Conda environment for Stage 2 (sampling).
+#
+# Pinning strategy (revised 2026-06-29 after R 4.5 / Biostrings 2.78 bump):
+#   - Pin EXACTLY the packages whose version is behaviourally meaningful:
+#       r-base, bioconductor-biostrings, mmseqs2, python.
+#   - Use `>=` floors for helper R packages (tidyverse, rsample) so the
+#     solver can pick whatever CRAN/conda-forge version is compatible with
+#     r-base=4.5.
+#
+# PLATFORM NOTE. Biostrings 2.78.0 has native osx-arm64 builds in Bioconda
+# (verified 2026-06-29 via anaconda.org/bioconda/bioconductor-biostrings/files).
+# No CONDA_SUBDIR=osx-64 workaround is required on Apple Silicon.
+name: conotoxinbenchmark-sampling
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - r-base=4.5
+  - bioconductor-biostrings=2.78
+  - r-tidyverse>=2.0
+  - r-rsample>=1.2
+  - mmseqs2=15
+  - python=3.11
+  - coreutils

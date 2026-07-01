@@ -1,0 +1,43 @@
+# Conda environment for Stage 3 (NGS simulation).
+#
+# Pinning strategy (2026-06-30):
+#   - art:  bioconda `art` 2016.06.05 is the only tagged upload. Confirmed
+#           osx-64 / linux-64 / linux-aarch64 builds. osx-arm64 is NOT native
+#           in Bioconda. Native compile fallback documented in CONTRIBUTING.md
+#           (`./configure --prefix=$HOME && make && make install`); works fine
+#           because ART only needs GSL and g++.
+#   - seqkit / pigz / fastqc / multiqc:  all have osx-arm64 builds; use `>=`
+#           floors so the solver picks whatever is current at env-create time.
+#   - samtools:  only used by the OPT-IN titration sub-workflow. If a
+#           contributor never enables titration, the samtools binary is
+#           unused but the env-solve cost is negligible.
+#   - r-base pinned to 4.5 for consistency with envs/sampling.yaml (shared
+#           Bioconductor 3.22 floor per [[bioconda_arm64_floor]]).
+#
+# NOTE ON arm64: if `conda env create` fails for `art` on Apple Silicon,
+# CONTRIBUTING.md documents the native-compile fallback. In that case,
+# remove `art` from this file and export the compiled binary via PATH before
+# invoking snakemake, OR set CONDA_SUBDIR=osx-64 for a Rosetta env.
+name: conotoxinbenchmark-simulation
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - python=3.11
+  - r-base=4.5
+  # NGS simulation
+  - art=2016.06.05
+  # FASTQ inspection / invariants
+  - seqkit>=2.8
+  - pigz
+  - fastqc>=0.12
+  - multiqc>=1.25
+  # OPT-IN titration sub-workflow only
+  - samtools>=1.19
+  # Titration figure (Effort.R port)
+  - r-optparse>=1.7
+  - r-tidyverse>=2.0
+  - r-patchwork>=1.2
+  # Python analysis helpers
+  - pandas>=2.2
+  - pyyaml>=6.0

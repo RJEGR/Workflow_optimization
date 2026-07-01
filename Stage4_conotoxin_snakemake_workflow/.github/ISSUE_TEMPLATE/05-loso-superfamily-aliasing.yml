@@ -1,0 +1,43 @@
+name: "LOSO superfamily aliasing (Stage 2 / S1)"
+description: "Propose a new canonical alias rule for the LOSO superfamily column."
+title: "[STAGE2-S1] Alias rule: <pattern> -> <canonical>"
+labels: ["stage:02-sampling", "type:loso-aliasing", "priority:reproducibility"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The LOSO splitter reads `config/curation/superfamily_aliases.tsv`.
+        Every row must cite a primary source (PMID or DOI). Hardcoded `ifelse(grepl(...))`
+        rules inside R scripts are NOT accepted (we already retired the legacy
+        `Divergent` grep for this reason).
+
+  - type: input
+    id: alias_regex
+    attributes:
+      label: "Alias regex (matches the raw geneSuperfamily column)"
+      placeholder: "^M-[0-9]+$"
+    validations:
+      required: true
+
+  - type: input
+    id: canonical_label
+    attributes:
+      label: "Canonical label"
+      placeholder: "M_pooled"
+    validations:
+      required: true
+
+  - type: input
+    id: source
+    attributes:
+      label: "Source (PMID or DOI)"
+    validations:
+      required: true
+
+  - type: textarea
+    id: impact
+    attributes:
+      label: "Effect on fold eligibility / training size"
+      placeholder: "Estimated delta in #folds and n_train."
+    validations:
+      required: false

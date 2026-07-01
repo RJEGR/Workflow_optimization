@@ -1,0 +1,107 @@
+<?xml version="1.0"?>
+<conoserver database="nucleic">
+<entry type="nucleic" updateDate="2009-09-08 00:10:24">
+<id>NTEST01</id>
+<!-- Patent must be detected via TEXT 'patent' in the name, NOT the
+     attribute (which the upstream XML sets on every entry). -->
+<name feature="patent">Sequence from patent US 5990295 that MUST be dropped</name>
+<organismLatin>Conus testus</organismLatin>
+<organismDiet>vermivorous</organismDiet>
+<organismRegion>Indo-Pacific</organismRegion>
+<sequence>atgaaactgacgtgcatggtgatcgtcgccgtgctgctcctgacggcctgtcaactcatcacagctgaggactctagaggtacgcagaagcatcgtaccctgcggtcgaccgccagacgctccaagtccgagttgactacgagatgcag</sequence>
+<proteinsEncoded>
+<protein>
+<proteinId>PTEST01</proteinId>
+<proteinName>Test toxin precursor 1</proteinName>
+<proteinSequence>MKLTCMVIVAVLLLTACQLITAEDSRGTQKHRTLRSTARRSKSELTTRCRPSGSPCGVTSICCGRCSRGKCT</proteinSequence>
+<geneSuperfamily>O1 superfamily</geneSuperfamily>
+<proteinType>Precursor</proteinType>
+</protein>
+</proteinsEncoded>
+</entry>
+<entry type="nucleic" updateDate="2009-09-08 00:10:24">
+<id>NTEST02</id>
+<name>Good entry that MUST be kept</name>
+<organismLatin>Conus marmoreus</organismLatin>
+<organismDiet>molluscivorous</organismDiet>
+<organismRegion>Indo-Pacific</organismRegion>
+<sequence>atgaaactgacgtgcatgatgatcgttgctgtgctgttcttgacagcctggacgctcgtcatggctgatgactccaacaatggactggcgaatcattttttgaaatcacgtgacgaaatggaggaccccgaagcttctaaattggag</sequence>
+<proteinsEncoded>
+<protein>
+<proteinId>PTEST02</proteinId>
+<proteinName>MrVIB-like precursor</proteinName>
+<proteinSequence>MKLTCMMIVAVLFLTAWTLVMADDSNNGLANHFLKSRDEMEDPEASKLEKRACSKKWEYCIVPILGFVYCCPGLICGPFVCV</proteinSequence>
+<geneSuperfamily>O1 superfamily</geneSuperfamily>
+<proteinType>Precursor</proteinType>
+</protein>
+</proteinsEncoded>
+</entry>
+<entry type="nucleic" updateDate="2009-09-08 00:10:24">
+<id>NTEST03</id>
+<name>Ambiguous-base entry MUST be dropped (forbid_N)</name>
+<organismLatin>Conus geographus</organismLatin>
+<organismDiet>piscivorous</organismDiet>
+<organismRegion>Indo-Pacific</organismRegion>
+<sequence>atgaaaNNNgtgatcgtcgccgtgctgctcctgacggcctgtcaactcatcacagctgaggactctagaggtacgcagaagcatcgtaccctgcggtcgaccgccagacgctccaagtccgagttgactacgagatgcagacctagtgg</sequence>
+<proteinsEncoded>
+<protein>
+<proteinId>PTEST03</proteinId>
+<proteinName>Test toxin 3</proteinName>
+<proteinSequence>MKLTCMVIVAVLLLTACQLITAEDSRGTQKHRTLRSTARRSKSELTTRCRPSGSPCGVTSICCGRCSRGKCT</proteinSequence>
+<geneSuperfamily>O1 superfamily</geneSuperfamily>
+<proteinType>Precursor</proteinType>
+</protein>
+</proteinsEncoded>
+</entry>
+<entry type="nucleic" updateDate="2009-09-08 00:10:24">
+<id>NTEST04</id>
+<name>Short entry MUST be dropped (min_len=100)</name>
+<organismLatin>Conus textile</organismLatin>
+<organismDiet>molluscivorous</organismDiet>
+<organismRegion>Indo-Pacific</organismRegion>
+<sequence>atgaaaaaagtggcg</sequence>
+<proteinsEncoded>
+<protein>
+<proteinId>PTEST04</proteinId>
+<proteinName>Short toxin</proteinName>
+<proteinSequence>MKKKVA</proteinSequence>
+<geneSuperfamily>O1 superfamily</geneSuperfamily>
+<proteinType>Precursor</proteinType>
+</protein>
+</proteinsEncoded>
+</entry>
+<entry type="nucleic" updateDate="2009-09-08 00:10:24">
+<id>NTEST05</id>
+<name>No-M-start entry MUST be dropped (require_M)</name>
+<organismLatin>Conus striatus</organismLatin>
+<organismDiet>piscivorous</organismDiet>
+<organismRegion>Indo-Pacific</organismRegion>
+<sequence>atgaaactgacgtgcatgatgatcgttgctgtgctgttcttgacagcctggacgctcgtcatggctgatgactccaacaatggactggcgaatcattttttgaaatcacgtgacgaaatggaggaccccgaagcttctaaattggagaaaaggg</sequence>
+<proteinsEncoded>
+<protein>
+<proteinId>PTEST05</proteinId>
+<proteinName>Non-M toxin</proteinName>
+<proteinSequence>AKLTCMMIVAVLFLTAWTLVMADDSNNG</proteinSequence>
+<geneSuperfamily>O1 superfamily</geneSuperfamily>
+<proteinType>Precursor</proteinType>
+</protein>
+</proteinsEncoded>
+</entry>
+<entry type="nucleic" updateDate="2009-09-08 00:10:24">
+<id>NTEST06</id>
+<name>Second good entry MUST be kept</name>
+<organismLatin>Conus magus</organismLatin>
+<organismDiet>piscivorous</organismDiet>
+<organismRegion>Indo-Pacific</organismRegion>
+<sequence>atgaagctgacatgtatggcaatcgtagcagtactgttgctaaccctctgccaaatcacagcggaggacatcaaaggagcgaagatctctagagccgggttgcgggcatgcgaagaatgtcggagatgcattgttgctgtgttgg</sequence>
+<proteinsEncoded>
+<protein>
+<proteinId>PTEST06</proteinId>
+<proteinName>MVIIA-like precursor</proteinName>
+<proteinSequence>MKLTCMAIVAVLLLTLCQITAEDIKGAKISRAGLRACEECRRCIVAVLG</proteinSequence>
+<geneSuperfamily>O1 superfamily</geneSuperfamily>
+<proteinType>Precursor</proteinType>
+</protein>
+</proteinsEncoded>
+</entry>
+</conoserver>

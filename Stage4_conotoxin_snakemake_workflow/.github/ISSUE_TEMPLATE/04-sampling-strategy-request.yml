@@ -1,0 +1,59 @@
+name: "New sampling strategy request (Stage 2)"
+description: "Propose a 4th (or later) sampling strategy that controls a specific kind of leakage."
+title: "[STAGE2] Strategy proposal: <one-line summary>"
+labels: ["stage:02-sampling", "type:experimental-design", "needs:discussion"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        New strategies must declare WHICH leakage they control and cite the
+        methodological framework. We currently span Grimm 2015 Type-1+Type-2
+        (S0), Type-2 at family level (S1), and Type-2 continuously (S3).
+        A 4th strategy should justify why the existing three are insufficient.
+
+  - type: dropdown
+    id: leakage_type
+    attributes:
+      label: "Leakage type controlled"
+      options:
+        - "Grimm Type-1 (same instance in train and test)"
+        - "Grimm Type-2 (different instance same family)"
+        - "Roberts 2017 phylogenetic / block CV"
+        - "Whalen 2022 batch / lab confounding"
+        - "Other (specify)"
+    validations:
+      required: true
+
+  - type: textarea
+    id: rationale
+    attributes:
+      label: "Why isn't S0/S1/S3 enough?"
+    validations:
+      required: true
+
+  - type: input
+    id: citation
+    attributes:
+      label: "Bibliographic source (PMID, DOI, or URL)"
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected_manifest
+    attributes:
+      label: "How does this strategy fit the unified sampling_manifest.tsv schema?"
+      placeholder: "Describe held_out_label semantics, is_baseline flag, etc."
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: ack
+    attributes:
+      label: "Reproducibility checklist"
+      options:
+        - label: "Strategy emits the unified sampling_manifest.tsv schema (no new columns without RFC)."
+          required: true
+        - label: "Snakemake rule has deterministic seed sourced from config.yaml."
+          required: true
+        - label: "Per-fold invariants checked by 09_check_sampling_invariants.R."
+          required: true

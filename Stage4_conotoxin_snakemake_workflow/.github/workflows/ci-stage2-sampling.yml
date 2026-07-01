@@ -1,0 +1,90 @@
+name: ci-stage2-sampling
+
+on:
+  push:
+    branches: [main, develop]
+    paths:
+      - "workflow/rules/02_sampling.smk"
+      - "workflow/scripts/04_s0_vfold.R"
+      - "workflow/scripts/05_s1_loso.R"
+      - "workflow/scripts/06_s3_pick_held_out.py"
+      - "workflow/scripts/07_s3_emit_split_and_nri.py"
+      - "workflow/scripts/08_s3_aggregate_manifest.R"
+      - "workflow/scripts/09_check_sampling_invariants.R"
+      - "workflow/scripts/_sampling_manifest_schema.R"
+      - "workflow/envs/sampling.yaml"
+      - "config/config.yaml"
+      - "config/schemas/config.schema.yaml"
+      - "config/curation/superfamily_aliases.tsv"
+      - "tests/**"
+      - ".github/workflows/ci-stage2-sampling.yml"
+  pull_request:
+    paths:
+      - "workflow/rules/02_sampling.smk"
+      - "workflow/scripts/**"
+      - "config/**"
+      - "tests/**"
+
+jobs:
+  test-stage2-mini:
+    name: Stage 2 integration test (S0+S1+S3 on the real 20062025 snapshot)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash -el {0}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Set up Miniforge (conda + mamba)
+        uses: conda-incubator/setup-miniconda@v3
+        with:
+          miniforge-version: latest
+          activate-environment: smk
+          auto-update-conda: false
+
+      - name: Install Snakemake v9
+        run: mamba install -n smk -c conda-forge -c bioconda "snakemake>=9.0" -y
+
+      - name: Stage the offline ConoServer snapshot for CI
+        # Stage 1 already runs in its own CI on the engineered miniset; here
+        # we need a realistic dataset so MMseqs2 can build multi-member
+        # clusters and LOSO can find >=2 eligible superfamilies. We point
+        # local_source at the snapshot committed under tests/data/.
+        run: |
+          test -f tests/data/conoserver_nucleic_20062025.xml || \
+            { echo "Missing tests/data/conoserver_nucleic_20062025.xml (LFS?)"; exit 2; }
+          mkdir -p resources/conoserver/20062025
+
+      - name: Run Stage 1 + Stage 2 end-to-end
+        run: |
+          snakemake --use-conda --cores 2 --conda-frontend mamba \
+                    --configfile config/config.yaml \
+                    --config 'conoserver={version: "20062025", url: "https://example.invalid/", local_source: "tests/data/conoserver_nucleic_20062025.xml", expected_sha256: ""}' \
+                    results/02_sampling/20062025/cross_strategy_invariants.txt
+
+      - name: Assert cross-strategy invariants
+        run: |
+          set -e
+          f=results/02_sampling/20062025/cross_strategy_invariants.txt
+          cat "$f"
+          grep -q '^s0_vfold_random_present=TRUE$'              "$f"
+          grep -q '^s0_vfold_random_baseline_flag_ok=TRUE$'     "$f"
+          grep -q '^s0_vfold_random_per_fold_invariants_ok=TRUE$' "$f"
+          grep -q '^s1_loso_present=TRUE$'                      "$f"
+          grep -q '^s1_loso_baseline_flag_ok=TRUE$'             "$f"
+          grep -q '^s1_loso_per_fold_invariants_ok=TRUE$'       "$f"
+          grep -q '^s1_one_label_per_fold=TRUE$'                "$f"
+          grep -q '^s3_nri_stratified_present=TRUE$'            "$f"
+          grep -q '^s3_nri_stratified_per_fold_invariants_ok=TRUE$' "$f"
+          grep -q '^s3_no_analysis_threshold_column=TRUE$'      "$f"
+
+      - name: Upload artefacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stage2-outputs
+          path: |
+            results/02_sampling/20062025/
+            logs/02_sampling/20062025/

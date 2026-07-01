@@ -1,0 +1,44 @@
+name: ci-snakemake-lint
+
+on:
+  push:
+    branches: [main, develop]
+    paths:
+      - "workflow/**"
+      - "config/**"
+      - ".github/workflows/ci-snakemake-lint.yml"
+  pull_request:
+    paths:
+      - "workflow/**"
+      - "config/**"
+
+jobs:
+  lint:
+    name: snakemake --lint + snakefmt --check + dry-run
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash -el {0}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Miniforge (conda + mamba)
+        uses: conda-incubator/setup-miniconda@v3
+        with:
+          miniforge-version: latest
+          activate-environment: smk
+          auto-update-conda: false
+
+      - name: Install Snakemake v9 + tooling
+        run: |
+          mamba install -n smk -c conda-forge -c bioconda \
+                       "snakemake>=9.0" snakefmt -y
+
+      - name: snakefmt --check
+        run: snakefmt --check workflow/
+
+      - name: snakemake --lint
+        run: snakemake --lint --configfile config/config.yaml
+
+      - name: Dry-run (parses Snakefile + validates config schema)
+        run: snakemake -n --configfile config/config.yaml

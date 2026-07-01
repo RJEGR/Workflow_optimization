@@ -1,0 +1,88 @@
+# =============================================================================
+# Snakefile - ConotoxinBenchmark
+# Engine: Snakemake >= 9.0  (project lead confirmed migration from v3.10.1
+#         after detecting v9.23.1 on the dev host; see README "Snakemake
+#         version" section for rationale and the change record).
+# =============================================================================
+# This file is intentionally thin. It only:
+#   1. enforces a minimum Snakemake version,
+#   2. loads + validates configuration,
+#   3. resolves the version wildcard,
+#   4. wires the per-stage rule modules,
+#   5. defines the default 'all' target,
+#   6. declares which rules must run locally (never offloaded).
+# Edit per-stage logic inside workflow/rules/*.smk, not here.
+# =============================================================================
+
+from snakemake.utils import min_version, validate
+
+min_version("9.0")
+
+configfile: "config/config.yaml"
+
+# Validate the user-supplied config against the JSON Schema. Fails fast with a
+# precise error message if a required key is missing or has the wrong type.
+validate(config, "../config/schemas/config.schema.yaml")
+
+# ---- Version wildcard (single source of truth) ------------------------------
+VERSION = config["conoserver"]["version"]
+
+# ---- Rules that must always run on the head node (no executor offloading) ---
+# 'download_conoserver' touches the network and a local cache; keep it local.
+# The per-stage aliases (stage1/stage2/stage3) are pure aggregators — they only
+# collect targets and must not be offloaded.
+localrules: download_conoserver, all, stage1, stage2, stage3, stage3_smoke
+
+# ---- Per-stage rule modules -------------------------------------------------
+include: "rules/01_curation.smk"
+include: "rules/02_sampling.smk"
+include: "rules/03_simulation.smk"    # Agent 3
+# include: "rules/04_assembly.smk"      # Agent 4
+# include: "rules/05_accuracy.smk"      # Agent 5
+# include: "rules/06_analysis.smk"      # Agent 6
+
+# ---- Default target ---------------------------------------------------------
+# As stages come online the 'all' rule grows. Stage 3 is fully wired.
+STAGE1_TARGETS = [
+    f"results/01_curation/{VERSION}/curated_nuc.fasta",
+    f"results/01_curation/{VERSION}/curated_prot.fasta",
+    f"results/01_curation/{VERSION}/curated_metadata.tsv",
+    f"results/01_curation/{VERSION}/header_invariants.txt",
+    f"results/01_curation/{VERSION}/filter_report.tsv",
+]
+STAGE2_TARGETS = [t.replace("{version}", VERSION) for t in stage2_targets()]
+STAGE3_TARGETS = stage3_targets()  # already concrete (VERSION substituted)
+
+rule all:
+    input:
+        *STAGE1_TARGETS,
+        *STAGE2_TARGETS,
+        *STAGE3_TARGETS,
+
+
+# ---- Per-stage convenience aliases -----------------------------------------
+# Let contributors invoke a single stage without listing files or the whole DAG:
+#   snakemake -n --cores 1 -s workflow/Snakefile stage3
+# These are pseudo-rules (no output); they just aggregate their stage's targets.
+rule stage1:
+    input:
+        *STAGE1_TARGETS,
+
+rule stage2:
+    input:
+        *STAGE1_TARGETS,
+        *STAGE2_TARGETS,
+
+rule stage3:
+    input:
+        *STAGE1_TARGETS,
+        *STAGE2_TARGETS,
+        *STAGE3_TARGETS,
+
+# Minimal smoke test for Stage 3 (S0-Fold01 only, canonical coverage).
+# Assumes Stages 1 and 2 have already run; skips their re-execution by NOT
+# listing STAGE1_TARGETS / STAGE2_TARGETS as inputs. Snakemake will still
+# refuse to run if the Stage-2 outputs are missing.
+rule stage3_smoke:
+    input:
+        *stage3_smoke_targets(),

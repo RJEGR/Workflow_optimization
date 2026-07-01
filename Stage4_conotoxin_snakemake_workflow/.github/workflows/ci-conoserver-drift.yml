@@ -1,0 +1,47 @@
+name: ci-conoserver-drift
+
+# Weekly check: did the upstream ConoServer snapshot change?
+# If yes, open an Issue automatically so curators can decide whether to bump
+# the 'version' wildcard and recompute the checksum.
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"     # every Monday 06:00 UTC
+  workflow_dispatch:
+
+jobs:
+  check-drift:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read pinned URL + checksum from config.yaml
+        id: cfg
+        run: |
+          url=$(grep '^  url:' config/config.yaml | head -1 | sed -E 's/.*"(.*)"/\1/')
+          expected=$(grep '^  expected_sha256:' config/config.yaml | head -1 | sed -E 's/.*"(.*)"/\1/')
+          echo "url=$url"      >> $GITHUB_OUTPUT
+          echo "expected=$expected" >> $GITHUB_OUTPUT
+
+      - name: Fetch upstream and compute sha256
+        id: hash
+        run: |
+          curl -fsSL "${{ steps.cfg.outputs.url }}" -o conoserver.xml.gz
+          actual=$(sha256sum conoserver.xml.gz | awk '{print $1}')
+          echo "actual=$actual" >> $GITHUB_OUTPUT
+
+      - name: Open Issue on drift
+        if: steps.cfg.outputs.expected != '' && steps.cfg.outputs.expected != steps.hash.outputs.actual
+        uses: actions/github-script@v7
+        with:
+          script: |
+            await github.rest.issues.create({
+              owner: context.repo.owner,
+              repo:  context.repo.repo,
+              title: 'ConoServer upstream snapshot has changed',
+              body: `The pinned **expected_sha256** in \`config/config.yaml\` no longer matches the upstream file.\n\n` +
+                    `- expected: \`${{ steps.cfg.outputs.expected }}\`\n` +
+                    `- actual:   \`${{ steps.hash.outputs.actual }}\`\n\n` +
+                    `Please open a PR using the **03-new-conoserver-version** template to bump the snapshot.`,
+              labels: ['stage:01-curation', 'type:data-drift']
+            })

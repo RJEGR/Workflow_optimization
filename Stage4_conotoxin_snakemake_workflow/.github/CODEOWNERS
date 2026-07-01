@@ -1,0 +1,27 @@
+# CODEOWNERS - automatic reviewer assignment by path.
+# Replace <handle> placeholders with real GitHub usernames once the team is set.
+
+# Stage 1 - Curation
+/workflow/rules/01_curation.smk          @<handle-agent1>
+/workflow/scripts/01_parse_*.R           @<handle-agent1>
+/workflow/scripts/02_filter_*.R          @<handle-agent1>
+/workflow/scripts/03_emit_*.R            @<handle-agent1>
+/config/curation/                        @<handle-agent1> @<handle-agent2>
+/config/config.yaml                      @<handle-agent1> @<handle-agent2> @<handle-leadarchitect>
+
+# Stage 2 - Sampling
+/workflow/rules/02_sampling.smk          @<handle-agent2>
+/workflow/scripts/04_s0_*.R              @<handle-agent2>
+/workflow/scripts/05_s1_*.R              @<handle-agent2>
+/workflow/scripts/06_s3_*.py             @<handle-agent2>
+/workflow/scripts/07_s3_*.py             @<handle-agent2>
+/workflow/scripts/08_s3_*.R              @<handle-agent2>
+/workflow/scripts/09_check_*.R           @<handle-agent2>
+/workflow/scripts/_sampling_*.R          @<handle-agent2>
+/config/schemas/                         @<handle-agent2> @<handle-leadarchitect>
+
+# Cross-cutting
+/.github/                                @<handle-leadarchitect>
+/CITATION.cff                            @<handle-leadarchitect>
+/LICENSE                                 @<handle-leadarchitect>
+/archive/                                @<handle-leadarchitect>

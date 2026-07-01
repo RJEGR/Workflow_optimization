@@ -1,0 +1,38 @@
+name: "New ConoServer snapshot (Stage 1)"
+description: "Bump the pinned ConoServer XML snapshot."
+title: "[STAGE1] Bump ConoServer snapshot to <YYYYMMDD>"
+labels: ["stage:01-curation", "type:data-drift", "priority:reproducibility"]
+body:
+  - type: input
+    id: new-version
+    attributes:
+      label: "New snapshot label (free-form, no spaces)"
+      placeholder: "20260901"
+    validations:
+      required: true
+
+  - type: input
+    id: new-sha
+    attributes:
+      label: "sha256 of the new XML.gz"
+      placeholder: "<paste sha256sum output>"
+    validations:
+      required: true
+
+  - type: textarea
+    id: motivation
+    attributes:
+      label: "Why bump now?"
+      placeholder: "New entries reported by curator / drift detected by weekly CI."
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: ack
+    attributes:
+      label: "Reproducibility checklist"
+      options:
+        - label: "The previous snapshot stays in `resources/conoserver/<old_version>/` (NOT deleted)."
+          required: true
+        - label: "I have run the Stage 1 dry-run against the new version locally."
+          required: true

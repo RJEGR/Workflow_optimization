@@ -1,0 +1,50 @@
+name: "Curation rule request (Stage 1)"
+description: "Propose a new filter or change an existing one in Stage 1."
+title: "[STAGE1] <proposed filter>"
+labels: ["stage:01-curation", "type:filter-rule", "needs:discussion"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Every curation rule that ships in `config.yaml` must be defensible.
+        Please justify with at least one bibliographic source (PMID or DOI).
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: "Proposed rule"
+      placeholder: "e.g. drop nucleotide sequences with > 5% N bases."
+    validations:
+      required: true
+
+  - type: textarea
+    id: rationale
+    attributes:
+      label: "Biological / methodological rationale"
+    validations:
+      required: true
+
+  - type: input
+    id: citation
+    attributes:
+      label: "Bibliographic source (PMID, DOI, or URL)"
+    validations:
+      required: true
+
+  - type: textarea
+    id: impact
+    attributes:
+      label: "Expected impact on dataset size"
+      placeholder: "e.g. ~3% of records discarded based on a local pilot."
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: ack
+    attributes:
+      label: "Reproducibility checklist"
+      options:
+        - label: "I will submit a PR that updates `config/config.yaml` and `tests/data/mini_conoserver.xml` if needed."
+          required: true
+        - label: "I confirm this change does NOT belong inside an R script (no hardcoding)."
+          required: true

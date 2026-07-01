@@ -1,0 +1,32 @@
+# Snakemake
+.snakemake/
+.snakemake.log
+*.log
+
+# Resources / Results (large, regenerable)
+resources/conoserver/*/conoserver_nucleic.xml*
+!resources/conoserver/*/*.sha256
+results/
+
+# R
+.Rhistory
+.RData
+.Rproj.user/
+*.Rproj
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+
+# OS / Editor
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*~
+
+# Conda envs (resolved)
+.conda/

@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: "Q&A and design discussions"
+    url: https://github.com/<org>/ConotoxinBenchmark/discussions
+    about: "Use Discussions for open-ended questions; reserve Issues for actionable work."

@@ -1,0 +1,77 @@
+name: ci-stage1-curation
+
+on:
+  push:
+    branches: [main, develop]
+    paths:
+      - "workflow/rules/01_curation.smk"
+      - "workflow/scripts/01_parse_conoserver_xml.R"
+      - "workflow/scripts/02_filter_records.R"
+      - "workflow/scripts/03_emit_paired_fasta.R"
+      - "workflow/envs/curation.yaml"
+      - "workflow/Snakefile"
+      - "config/**"
+      - "tests/**"
+      - ".github/workflows/ci-stage1-curation.yml"
+  pull_request:
+    paths:
+      - "workflow/**"
+      - "config/**"
+      - "tests/**"
+
+jobs:
+  test-stage1-mini:
+    name: Stage 1 integration test on miniset
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash -el {0}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Miniforge (conda + mamba)
+        uses: conda-incubator/setup-miniconda@v3
+        with:
+          miniforge-version: latest
+          activate-environment: smk
+          auto-update-conda: false
+
+      - name: Install Snakemake v9
+        run: mamba install -n smk -c conda-forge -c bioconda "snakemake>=9.0" -y
+
+      - name: Stage the miniset as a fake ConoServer snapshot
+        # The miniset XML lives in tests/data/. We point the local_source
+        # config override at it so the download rule reuses it offline.
+        run: |
+          mkdir -p resources/conoserver/CI_MINISET
+
+      - name: Run Stage 1 against the miniset
+        run: |
+          snakemake --use-conda --cores 2 --conda-frontend mamba \
+                    --configfile config/config.yaml \
+                    --config 'conoserver={version: "CI_MINISET", url: "https://example.invalid/", local_source: "tests/data/mini_conoserver.xml", expected_sha256: ""}' \
+                    results/01_curation/CI_MINISET/header_invariants.txt
+
+      - name: Assert invariants
+        run: |
+          set -e
+          f=results/01_curation/CI_MINISET/header_invariants.txt
+          cat "$f"
+          grep -q '^ids_identical=TRUE$'  "$f"
+          grep -q '^mmseqs_safe=TRUE$'    "$f"
+          grep -q '^no_pipe_concat=TRUE$' "$f"
+          n_nuc=$(grep  '^n_records_nuc='  "$f" | cut -d= -f2)
+          n_prot=$(grep '^n_records_prot=' "$f" | cut -d= -f2)
+          test "$n_nuc" = "$n_prot"
+          test "$n_nuc" -gt 0
+          # Miniset is engineered so exactly 2 records (NTEST02, NTEST06) survive
+          test "$n_nuc" = "2"
+
+      - name: Upload artefacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stage1-outputs
+          path: |
+            results/01_curation/CI_MINISET/
+            logs/01_curation/CI_MINISET/
