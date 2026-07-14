@@ -1,0 +1,19 @@
+# Conda environment for rnaSPAdes (SPAdes in rna mode).
+#
+# rnaSPAdes ships as part of the `spades` Bioconda package. The `rnaspades.py`
+# entry-point is available on PATH after installation.
+#
+# Bioconda availability (verified 2026-06-30):
+#   - SPAdes has native osx-64 and linux-64 builds. NO native osx-arm64;
+#     Rosetta emulation is required on Apple Silicon.
+#
+# Memory footprint is modest for conotoxin folds (~47k PE reads); 6 GB from
+# config.simulation.assembly.rnaspades.max_memory_gb is more than enough.
+name: conotoxinbenchmark-assembly-rnaspades
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - spades>=3.15                     # provides rnaspades.py
+  - pigz
+  - seqkit>=2.8

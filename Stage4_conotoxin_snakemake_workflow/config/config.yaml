@@ -132,9 +132,75 @@ simulation:
     strategies: ["s0_vfold_random"]
     emit_depth_files: true             # samtools depth files feed Effort.R port
 
-# ---- Stage 4..6 -------------------------------------------------------------
+# ---- Stage 4: De novo assembly + TransRate scoring -------------------------
+# Populated 2026-07-01 by Agent 4. Target platform: Apple M4 + 16 GB unified
+# memory, all tools via local conda envs (no Singularity, no SLURM, no
+# module load). Recursos calibrados para presupuesto de 16 GB total.
+#
+# CONTRACT into Stage 5:
+#   results/04_assembly/{version}/assembly_manifest.tsv (~25 cols; see
+#   workflow/rules/04_assembly.smk for the schema).
+assembly:
+  # ---- Which assemblers to run --------------------------------------------
+  # Each key toggles a rule. Legacy `run.config` supports more (idba, megahit,
+  # plass, transabyss...); add here after they land in a conda env.
+  assemblers:
+    trinity:
+      # RE-ENABLED 2026-07-02 via Docker (biocontainers/trinityrnaseq).
+      # The Bioconda solve failure (goseq/GO.db post-link segfault on Apple
+      # Silicon) is bypassed entirely by running Trinity inside its container.
+      # Historic note: this image ships Trinity 2.6.6 (2018). It predates
+      # `--no_normalize_reads` behaviour changes of >=2.15 but the core CLI
+      # (--left --right --max_memory --CPU --output --full_cleanup) is stable.
+      # The wrapper 16_run_trinity.sh handles path translation host<->container.
+      enabled: true
+      max_memory_gb: 8               # -> Trinity --max_memory 8G
+      threads: 6
+      docker_image: "biocontainers/trinityrnaseq:v2.6.6dfsg-6-deb_cv1"
+      docker_platform: "linux/amd64" # x86_64 emulation on Apple Silicon
+    rnaspades:
+      enabled: true
+      max_memory_gb: 6               # -> rnaspades.py -m 6
+      threads: 6
+    rnabloom:
+      enabled: true
+      max_memory_gb: 4               # -> rnabloom -mem 4
+      threads: 6
+
+  # ---- TransRate ---------------------------------------------------------
+  # Mode 'both' emits reference + reads metrics in one pass, and produces
+  # *.blast files reused by Stage 5's leakage-check against train_ref.
+  #
+  # DEPLOYMENT (2026-07-02): Bioconda dropped the `transrate` package (the
+  # Ruby 2.2 dep became unresolvable). We now invoke TransRate through a
+  # Docker container (arnaudmeng fork) from within the rule's wrapper script.
+  # This avoids the Ruby / SNAP-alignment portability issues entirely.
+  # Prerequisite: Docker Desktop installed on the host (M4 uses Rosetta/QEMU
+  # for the linux/amd64 emulation automatically).
+  transrate:
+    mode: "both"                                # none | reference | reads | both
+    threads: 4
+    mem_mb: 4096                                # informational; TransRate has no memory cap
+    sanitize_reads: true                        # ON since 2026-07-13 (see comment below)
+    # Verified working on M4 (2026-07-02):
+    #   docker run -it arnaudmeng/transrate:1.0.3 transrate --help
+    #   docker run -it nanozoo/transrate:latest   transrate --help
+    # We pin to arnaudmeng 1.0.3 for reproducibility (`:latest` is a moving target).
+    docker_image: "arnaudmeng/transrate:1.0.3"
+    docker_platform: "linux/amd64"              # forces x86_64 emulation on Apple Silicon
+    # Set 2026-07-13 to `true` after observing ~25 SNAP "unmatched read IDs"
+    # failures on S1/LOSO + S3/NRI folds. ART occasionally emits R1/R2 with
+    # out-of-sync counts on very short transcripts (fragment fits in one mate
+    # but not the other); seqkit sana + seqkit pair repair the pairing.
+    # Cost: ~30-60s per fold. Overrides the config comment above.
+
+  # ---- Invariants (Stage 4 gate) -----------------------------------------
+  invariants:
+    require_non_empty_contigs: true  # any assembly with 0 contigs fails the gate
+    min_contigs_per_assembly: 1      # can raise if biological expectation is stricter
+
+# ---- Stage 5..6 -------------------------------------------------------------
 # Reserved for downstream agents. Placeholders kept here so contributors see
 # the full picture at a glance.
-assembly: {}                         # Agent 4 will populate
 accuracy: {}                         # Agent 5 will populate
 analysis: {}                         # Agent 6 will populate

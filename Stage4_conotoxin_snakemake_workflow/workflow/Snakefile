@@ -31,13 +31,13 @@ VERSION = config["conoserver"]["version"]
 # 'download_conoserver' touches the network and a local cache; keep it local.
 # The per-stage aliases (stage1/stage2/stage3) are pure aggregators — they only
 # collect targets and must not be offloaded.
-localrules: download_conoserver, all, stage1, stage2, stage3, stage3_smoke
+localrules: download_conoserver, all, stage1, stage2, stage3, stage3_smoke, stage4, stage4_smoke
 
 # ---- Per-stage rule modules -------------------------------------------------
 include: "rules/01_curation.smk"
 include: "rules/02_sampling.smk"
 include: "rules/03_simulation.smk"    # Agent 3
-# include: "rules/04_assembly.smk"      # Agent 4
+include: "rules/04_assembly.smk"      # Agent 4
 # include: "rules/05_accuracy.smk"      # Agent 5
 # include: "rules/06_analysis.smk"      # Agent 6
 
@@ -52,12 +52,14 @@ STAGE1_TARGETS = [
 ]
 STAGE2_TARGETS = [t.replace("{version}", VERSION) for t in stage2_targets()]
 STAGE3_TARGETS = stage3_targets()  # already concrete (VERSION substituted)
+STAGE4_TARGETS = stage4_targets()
 
 rule all:
     input:
         *STAGE1_TARGETS,
         *STAGE2_TARGETS,
         *STAGE3_TARGETS,
+        *STAGE4_TARGETS,
 
 
 # ---- Per-stage convenience aliases -----------------------------------------
@@ -79,6 +81,13 @@ rule stage3:
         *STAGE2_TARGETS,
         *STAGE3_TARGETS,
 
+rule stage4:
+    input:
+        *STAGE1_TARGETS,
+        *STAGE2_TARGETS,
+        *STAGE3_TARGETS,
+        *STAGE4_TARGETS,
+
 # Minimal smoke test for Stage 3 (S0-Fold01 only, canonical coverage).
 # Assumes Stages 1 and 2 have already run; skips their re-execution by NOT
 # listing STAGE1_TARGETS / STAGE2_TARGETS as inputs. Snakemake will still
@@ -86,3 +95,10 @@ rule stage3:
 rule stage3_smoke:
     input:
         *stage3_smoke_targets(),
+
+# Minimal smoke test for Stage 4 (Trinity/rnaSPAdes/RNA-Bloom on S0-Fold01 only).
+# Assumes Stage 3 outputs already exist. Verifies the three assemblers + TransRate
+# path end-to-end on a single fold before committing to the ~120-job full DAG.
+rule stage4_smoke:
+    input:
+        *stage4_smoke_targets(),

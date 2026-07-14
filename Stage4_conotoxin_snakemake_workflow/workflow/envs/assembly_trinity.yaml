@@ -1,0 +1,21 @@
+# Conda environment for the auxiliary side of Stage 4's Trinity rule.
+#
+# Trinity itself is NOT in this env: it lives in the Docker image
+# `biocontainers/trinityrnaseq:v2.6.6dfsg-6-deb_cv1`, invoked from the wrapper
+# `16_run_trinity.sh` via `docker run --platform linux/amd64`.
+#
+# The Bioconda conda-native install path failed on Apple Silicon (both native
+# osx-arm64 and Rosetta osx-64) because the transitive dep
+# `bioconductor-goseq -> bioconductor-go.db` has a broken post-link script
+# on modern R + arm64. Docker sidesteps the whole R stack.
+#
+# This env therefore only provides the pre/post-processing helpers used by
+# the wrapper on the host side.
+name: conotoxinbenchmark-assembly-trinity
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - python=3.11
+  - pigz
+  - seqkit>=2.8

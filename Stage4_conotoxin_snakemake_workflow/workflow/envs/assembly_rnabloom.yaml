@@ -1,0 +1,17 @@
+# Conda environment for RNA-Bloom (BirolLab).
+#
+# RNA-Bloom is a Java-based lightweight assembler using Bloom filters. Very
+# fast and low memory — suitable for short conotoxin libraries.
+#
+# Bioconda availability (verified 2026-06-30):
+#   - rnabloom has cross-platform Java-only builds (noarch); works natively
+#     on osx-arm64, linux-64, osx-64, linux-aarch64.
+name: conotoxinbenchmark-assembly-rnabloom
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - rnabloom>=2.0
+  - openjdk>=17
+  - pigz
+  - seqkit>=2.8

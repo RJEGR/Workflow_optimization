@@ -1,0 +1,20 @@
+# Conda environment for the auxiliary side of Stage 4's TransRate rule.
+#
+# TransRate itself is NOT in this env (2026-07-02 update): the Bioconda
+# `transrate` package was dropped, and the arnaudmeng fork is available only
+# as a Docker image on Docker Hub. The wrapper `19_transrate_score.sh` runs
+#   docker run --platform linux/amd64 <image> transrate ...
+# and this env just provides the pre-processing / post-processing helpers.
+#
+# Prerequisite on the host: Docker Desktop installed and running. On Apple
+# Silicon (M4) the `--platform linux/amd64` flag forces x86_64 emulation
+# (Docker Desktop handles it automatically via Rosetta 2 or QEMU).
+name: conotoxinbenchmark-transrate
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - python=3.11
+  - pandas>=2.2
+  - pigz                       # decompress .fq.gz -> .fq before feeding to TransRate
+  - seqkit>=2.8                # optional read sanitization (config toggle)
