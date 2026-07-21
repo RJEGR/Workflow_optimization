@@ -1,0 +1,44 @@
+# Conda environment for Stage 6 R analysis scripts:
+#   * stats_bootstrap_ci.R           (boot::boot for CI on mean_F1 + mean_CIF)
+#   * stats_wilcoxon_kruskal.R       (wilcox.test paired, kruskal.test, Dunn post-hoc)
+#   * figures_from_manifest.R        (all 6 publication figures via LOSO_viz.R fork)
+#
+# Package inventory verified against library() calls in the three scripts
+# above and the LOSO_viz.R fork. Bioconductor floor policy from
+# [[bioconda_arm64_floor]] does not apply here (no Bioconductor packages).
+#
+# Determinism note: all downstream scripts pin RNG seeds explicitly via
+# set.seed(); this env only guarantees the base RNG stream is stable across
+# machines (R >= 4.3 uses the Mersenne-Twister default).
+name: conotoxinbenchmark-r-analysis
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - r-base>=4.3
+  # tidyverse subset used by scripts + LOSO_viz.R
+  - r-dplyr
+  - r-tidyr
+  - r-readr
+  - r-purrr
+  - r-tibble
+  - r-stringr
+  - r-forcats
+  # figures
+  - r-ggplot2
+  - r-patchwork              # multi-panel figures (Fig 6 grimm heatmap)
+  - r-scales                 # viridis + axis formatters
+  - r-viridislite            # colour scale for grimm heatmap
+  # statistics
+  - r-boot                   # nonparametric bootstrap CI
+  # NOTE: Dunn's test is implemented INLINE in stats_wilcoxon_kruskal.R
+  # (function dunn_test_inline). We tried the CRAN package `dunn.test`
+  # first (as `r-dunn.test` and `r-dunn-test`), neither ships on
+  # conda-forge for osx-arm64. Rather than pull in a heavier alternative
+  # (r-pmcmrplus, r-rstatix, r-fsa) we vendor the ~25 lines of algorithm
+  # directly - Dunn's test is a well-defined rank-based post-hoc test
+  # (Dunn 1964; Dinno 2015 for tie corrections) and adds zero package
+  # solve time.
+  # utility
+  - r-optparse               # CLI standalone mode
+  - r-digest                 # sha256 checksums for output artefacts

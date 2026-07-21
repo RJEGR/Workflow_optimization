@@ -1,0 +1,29 @@
+# Conda environment for Stage 5 R scripts that reuse the legacy LOSO framework
+# (LOSO_metrics_core.R + LOSO_io.R, sourced from workflow/scripts/).
+#
+# Bioconductor floor policy (see memory: bioconda_arm64_floor):
+#   osx-arm64 wheels only exist from Bioconductor 3.19 onwards. We pin
+#   biostrings to a version that ships on Bioc >= 3.19 to guarantee the
+#   pipeline runs on Apple Silicon dev hosts (M4) without rosetta emulation.
+#
+# The package list mirrors what LOSO_metrics_core.R + LOSO_io.R require via
+# library() calls; anything not on this list will fail at source() time and
+# should be added here, not installed ad-hoc.
+name: conotoxinbenchmark-r-loso
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - r-base>=4.3
+  # tidyverse subset used by the LOSO framework (verbatim from library() calls
+  # in LOSO_metrics_core.R and LOSO_io.R).
+  - r-dplyr
+  - r-tidyr
+  - r-readr
+  - r-purrr
+  - r-tibble
+  - r-stringr
+  - r-optparse            # CLI parsing in the row wrapper
+  # Biostrings is required by count_test_fasta() to compute the length-filtered
+  # sensitivity denominator. Bioc >= 3.19 provides osx-arm64 builds.
+  - bioconductor-biostrings>=2.70

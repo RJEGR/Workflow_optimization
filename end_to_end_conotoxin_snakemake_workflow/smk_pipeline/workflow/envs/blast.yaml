@@ -1,0 +1,20 @@
+# Conda environment for Stage 5 leakage-check BLAST rules.
+#
+# Provides:
+#   - blastn / makeblastdb (NCBI BLAST+ >= 2.14). The legacy production
+#     script Train_LOSO_pipeline.sh used blast 2.14.0 on LUSTRE; we pin to
+#     the same major version here so the leakage_summary.tsv byte-for-byte
+#     matches the legacy schema.
+#   - pigz / coreutils for fast decompression and stable checksum tooling
+#     (sha256sum is invoked by the invariants gate).
+#
+# Bioconda ships blast for both osx-arm64 and linux-64 from 2.13 onwards
+# (no arm64 floor issue here, unlike the R/Bioconductor stack).
+name: conotoxinbenchmark-blast
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - blast>=2.14
+  - pigz
+  - coreutils

@@ -1,0 +1,353 @@
+# =============================================================================
+# config.yaml  -  Single source of truth for the ConotoxinBenchmark pipeline
+# =============================================================================
+# Edit values here; do NOT hardcode them inside scripts or rules.
+# Schema is validated by workflow/schemas/config.schema.yaml (Stage 2+ adds it).
+# =============================================================================
+
+# ---- ConoServer source ------------------------------------------------------
+# 'version' is the snapshot label that becomes a wildcard in the workflow.
+# Multiple snapshots may coexist under resources/conoserver/{version}/ so any
+# historical run can be reproduced byte-for-byte.
+conoserver:
+  url: "https://www.conoserver.org/download/conoserver_nucleic.xml.gz"
+  version: "20062025"               # snapshot identifier (free-form, no spaces)
+  expected_sha256: ""               # leave empty on first run; CI populates it
+  # Optional: if this path exists, the pipeline uses it INSTEAD of downloading
+  # from `url`. Accepts a plain .xml or a .xml.gz. Use this to work offline or
+  # to pin a snapshot you've already validated.
+  # Path is relative to the workdir (i.e. _snakemake_redesign/) unless absolute.
+  local_source: "../conoserver_nucleic_20062025.xml"
+
+# ---- Stage 1: curation filters ---------------------------------------------
+# All four filters confirmed by the project lead on 2026-06-26.
+# Adding or removing a filter MUST go through a PR with an open Issue using
+# the '02-curation-rule-request' template.
+filters:
+  min_nucleotide_length: 100        # discard nucleotide sequences < 100 nt
+  require_methionine_start: true    # require proteinSequence to start with 'M'
+  drop_patent_records: true         # exclude entries flagged as patent in XML
+  forbid_ambiguous_bases: true      # drop sequences containing 'N'
+
+# ---- Stage 2: Sampling / circularity controls ------------------------------
+# Three complementary strategies fed by Stage 1's curated FASTAs:
+#   - S0  random v-fold       : leak-positive BASELINE control (Grimm Type-1 + Type-2)
+#   - S1  Leave-One-SF-Out    : Grimm Type-2 control at the gene-family level
+#   - S3  NRI-stratified      : Grimm Type-2 continuous control via MMseqs2 + NRI
+#
+# All three emit the SAME sampling_manifest.tsv schema so Stages 3-6 treat
+# them uniformly; see workflow/rules/02_sampling.smk for the contract.
+sampling:
+  s0_vfold:
+    enabled: true                    # baseline CI control - keep ON
+    v: 12
+    seed: 20260101
+
+  s1_loso:
+    enabled: true
+    min_sf_size: 5                   # SFs with n<5 pooled into training, never held out
+    min_train_size: 50               # fold skipped if training drops below this
+    seed: 20260511
+    aliases_tsv: "config/curation/superfamily_aliases.tsv"
+
+  s3_nri:
+    enabled: true
+    thresholds: [1.00, 0.95, 0.90, 0.80, 0.70, 0.60, 0.50, 0.40]
+    coverage: 0.8                    # MMseqs2 -c
+    evalue: 1.0e-3                   # MMseqs2 -e
+    seed: 20260520
+    primary_axis: "protein"          # nucleotide NRI saturates for hypervariable conotoxins
+
+# ---- Stage 3: NGS simulation with ART (Illumina) ---------------------------
+# Populated 2026-06-30 by Agent 3. Values below are the CANONICAL manuscript
+# parameters (Gomez-Reyes et al., in prep.). Legacy `Simulate_rnaseq*.sh`
+# scripts had drift on `mean_fragment` (was 350), `sd_fragment` (was 200), and
+# indel rates (were ART defaults); those scripts are archived under
+# archive/2026-06-30/. See archive/2026-06-30/README.md for the audit table.
+#
+# CONTRACT into Stage 4:
+#   results/03_simulation/{version}/simulation_manifest.tsv (18 columns; see
+#   workflow/rules/03_simulation.smk for the schema).
+simulation:
+  art:
+    # HiSeq 2000, 100 bp reads. Consistent with the manuscript's "HiSeq 2000
+    # (100 bp) paired-end reads" and with min_nucleotide_length=100 in Stage 1.
+    seq_sys: "HS20"                    # ART built-in profile HiSeq2kL100
+    read_length: 100                   # -l
+    paired_end: true                   # -p (adds R2)
+    mean_fragment: 300                 # -m  (manuscript)
+    sd_fragment: 50                    # -s  (manuscript; realistic library)
+    # Explicit indel rates. Manuscript specifies ir=1e-4, dr=9e-5; R2 rates
+    # symmetrised to R1 (see archive/2026-06-30/README.md, Q5.3 rationale).
+    insertion_rate_r1: 0.0001          # -ir
+    insertion_rate_r2: 0.0001          # -ir2
+    deletion_rate_r1:  0.00009         # -dr
+    deletion_rate_r2:  0.00009         # -dr2
+    mask_n_freq: 1                     # -nf 1 (ART default; Ns already filtered upstream)
+    no_aln: true                       # -na  (do not emit ALN files)
+    emit_sam: false                    # -sam only when titration is enabled
+
+  coverage:
+    canonical: 200                     # PE200x - the manuscript's fixed depth
+
+  # Seed derivation:  art_seed = base + strategy_offset + fold_index + coverage
+  # Guarantees each (strategy, fold, coverage) triplet gets a UNIQUE seed so no
+  # two datasets share ART's error string. See workflow/rules/03_simulation.smk
+  # for the exact computation.
+  seed:
+    base: 20260630
+    strategy_offset:
+      s0_vfold_random: 100000
+      s1_loso:         200000
+      s3_nri:          300000
+
+  invariants:
+    # Q4-b invariant is a two-sided band that acknowledges no single closed-form
+    # predicts ART output exactly for PE libraries with short transcripts:
+    #     band_low  = n_reads_lower * (1 - read_count_lower_slack_pct / 100)
+    #     band_high = n_reads_upper * (1 + read_count_upper_slack_pct / 100)
+    #     PASS iff  band_low <= n_r1_emitted <= band_high
+    #
+    # Where (per 11_simulate_reads.sh):
+    #   n_reads_upper = ceil(fcov * total_len / (2 * read_length))    # naive ideal
+    #   n_reads_lower = SUM ceil(fcov * L_i / (2 * read_len) * Phi((L_i-mu)/sigma))
+    #
+    # Empirical calibration (S0-Fold01, 2026-06-30):
+    #   total_len=52998  upper=52998  lower=32871  n_r1=47300  band_position=0.71
+    # A 10% lower slack + 5% upper slack yields a wide-enough band for real
+    # ART behaviour without masking real bugs (which would push n_r1 outside
+    # [lower*0.9, upper*1.05] = [29584, 55648] here).
+    read_count_lower_slack_pct: 10.0
+    read_count_upper_slack_pct: 5.0
+
+  # OPT-IN sub-workflow for Figure S1 (coverage saturation curve). Off in CI
+  # and default runs; enable via `--config simulation.titration.enabled=True`
+  # or by editing this key. Sweeps coverage x fold; only makes sense on S0
+  # because it's the strategy where all folds share the same underlying
+  # sequence pool (the point of the titration is to find the coverage at
+  # which 100% of bases are covered irrespective of fold).
+  titration:
+    enabled: false
+    coverages: [5, 10, 15, 20, 25, 30, 40, 50, 60, 70, 80, 90, 100, 150, 200, 300, 400, 500]
+    strategies: ["s0_vfold_random"]
+    emit_depth_files: true             # samtools depth files feed Effort.R port
+
+# ---- Stage 4: De novo assembly + TransRate scoring -------------------------
+# Populated 2026-07-01 by Agent 4. Target platform: Apple M4 + 16 GB unified
+# memory, all tools via local conda envs (no Singularity, no SLURM, no
+# module load). Recursos calibrados para presupuesto de 16 GB total.
+#
+# CONTRACT into Stage 5:
+#   results/04_assembly/{version}/assembly_manifest.tsv (~25 cols; see
+#   workflow/rules/04_assembly.smk for the schema).
+assembly:
+  # ---- Which assemblers to run --------------------------------------------
+  # Each key toggles a rule. Legacy `run.config` supports more (idba, megahit,
+  # plass, transabyss...); add here after they land in a conda env.
+  assemblers:
+    trinity:
+      # RE-ENABLED 2026-07-02 via Docker (biocontainers/trinityrnaseq).
+      # The Bioconda solve failure (goseq/GO.db post-link segfault on Apple
+      # Silicon) is bypassed entirely by running Trinity inside its container.
+      # Historic note: this image ships Trinity 2.6.6 (2018). It predates
+      # `--no_normalize_reads` behaviour changes of >=2.15 but the core CLI
+      # (--left --right --max_memory --CPU --output --full_cleanup) is stable.
+      # The wrapper 16_run_trinity.sh handles path translation host<->container.
+      enabled: true
+      max_memory_gb: 8               # -> Trinity --max_memory 8G
+      threads: 6
+      docker_image: "biocontainers/trinityrnaseq:v2.6.6dfsg-6-deb_cv1"
+      docker_platform: "linux/amd64" # x86_64 emulation on Apple Silicon
+    rnaspades:
+      enabled: true
+      max_memory_gb: 6               # -> rnaspades.py -m 6
+      threads: 6
+    rnabloom:
+      enabled: true
+      max_memory_gb: 4               # -> rnabloom -mem 4
+      threads: 6
+
+  # ---- TransRate ---------------------------------------------------------
+  # Mode 'both' emits reference + reads metrics in one pass, and produces
+  # *.blast files reused by Stage 5's leakage-check against train_ref.
+  #
+  # DEPLOYMENT (2026-07-02): Bioconda dropped the `transrate` package (the
+  # Ruby 2.2 dep became unresolvable). We now invoke TransRate through a
+  # Docker container (arnaudmeng fork) from within the rule's wrapper script.
+  # This avoids the Ruby / SNAP-alignment portability issues entirely.
+  # Prerequisite: Docker Desktop installed on the host (M4 uses Rosetta/QEMU
+  # for the linux/amd64 emulation automatically).
+  transrate:
+    mode: "both"                                # none | reference | reads | both
+    threads: 4
+    mem_mb: 4096                                # informational; TransRate has no memory cap
+    sanitize_reads: true                        # ON since 2026-07-13 (see comment below)
+    # Verified working on M4 (2026-07-02):
+    #   docker run -it arnaudmeng/transrate:1.0.3 transrate --help
+    #   docker run -it nanozoo/transrate:latest   transrate --help
+    # We pin to arnaudmeng 1.0.3 for reproducibility (`:latest` is a moving target).
+    docker_image: "arnaudmeng/transrate:1.0.3"
+    docker_platform: "linux/amd64"              # forces x86_64 emulation on Apple Silicon
+    # Set 2026-07-13 to `true` after observing ~25 SNAP "unmatched read IDs"
+    # failures on S1/LOSO + S3/NRI folds. ART occasionally emits R1/R2 with
+    # out-of-sync counts on very short transcripts (fragment fits in one mate
+    # but not the other); seqkit sana + seqkit pair repair the pairing.
+    # Cost: ~30-60s per fold. Overrides the config comment above.
+
+  # ---- Invariants (Stage 4 gate) -----------------------------------------
+  invariants:
+    require_non_empty_contigs: true  # any assembly with 0 contigs fails the gate
+    min_contigs_per_assembly: 1      # can raise if biological expectation is stricter
+
+# ---- Stage 5: Accuracy & Leakage-check -------------------------------------
+# Populated 2026-07-14 by Agent 5. Consumes results/04_assembly/{v}/assembly_manifest.tsv
+# (25 cols x 120 rows) and produces:
+#   results/05_accuracy/{v}/accuracy_manifest.tsv    (44 cols x 120 rows)
+#   results/05_accuracy/{v}/strategy_summary.tsv     (15-16 rows: base 9 +
+#                                                     3 assembler-marginal +
+#                                                     3 strategy-marginal +
+#                                                     optional grand-pool)
+#   results/05_accuracy/{v}/leakage_summary.tsv      (schema compatible with
+#                                                     the legacy LOSO framework
+#                                                     three_way_classify())
+#   results/05_accuracy/{v}/qc/accuracy_invariants.txt  (PASS/FAIL gate)
+#
+# Two BLAST evidences, complementary and never interchangeable:
+#   (a) TransRate CRBB (contigs vs test_nuc) - REUSED via contigs.csv:reference_coverage
+#       Provides TP/FP at the manuscript's F1@90% (Behera 2022 section 3.2).
+#   (b) Leakage BLAST (contigs vs train_ref) - RUN HERE per Train_LOSO_pipeline.sh
+#       Provides FP_paralog for the three-way decomposition (Grimm 2015 type-2
+#       compound circularity as operationalised by Bernett 2024).
+#
+# The Grimm flag semantics are stored per-fold in accuracy_manifest.tsv so
+# downstream analysis (Stage 6) can filter without recomputing:
+#   grimm_type_1_flag = (n_train_hits_high > 0) AND (strategy in type1_scope)
+#   grimm_type_2_flag = (precision_combined - precision_ood) > type2_cif_delta_tau
+accuracy:
+  # F1 threshold - identical to the manuscript's section 3.2 (Behera 2022,
+  # full-length 90% reference coverage best-reciprocal-BLAST). The legacy
+  # LOSO_aggregate_v2.R defaults to 0.90; kept here for single-source truth.
+  reference_coverage_threshold: 0.90
+
+  # Leakage-check BLAST parameters. Values verbatim from the production
+  # script Train_LOSO_pipeline.sh (blastn call, lines 131-137).
+  blast:
+    evalue: 1.0e-10
+    max_target_seqs: 1
+    outfmt: "6 qseqid sseqid pident length qcovs evalue bitscore"
+
+  # A hit qualifies as a leakage candidate if pident>=90 AND qcov>=80. This
+  # is the "hits_pident90_qcov80" counter in the legacy leakage_summary.tsv.
+  leakage:
+    pident_min: 90.0
+    qcov_min:   80.0
+
+  # Grimm circularity flag thresholds. type1_scope excludes S0 (random v-fold)
+  # because random-CV EXPECTS train/test overlap by design; flagging it as
+  # "leakage" would be misleading. S1 (LOSO) and S3 (NRI) are the anti-
+  # circularity strategies where n_train_hits_high>0 is diagnostic.
+  grimm:
+    type1_scope: ["s1_loso", "s3_nri"]
+    type2_cif_delta_tau: 0.10   # precision_combined - precision_ood > tau
+
+  # Aggregation shape for strategy_summary.tsv:
+  #   include_assembler_marginal: 3 rows summing across strategies per assembler
+  #   include_strategy_marginal : 3 rows summing across assemblers per strategy
+  #   include_grand_pool        : 1 row overall x overall (Q from Ronda 3;
+  #                               default true - cost 0, ready for manuscript)
+  aggregation:
+    include_assembler_marginal: true
+    include_strategy_marginal:  true
+    include_grand_pool:         true
+
+  # Per-rule resource caps. Aligned with M4 + 16 GB budget from Stage 4.
+  resources:
+    blast_threads:   4
+    blast_mem_mb:    2048
+    r_threads:       2
+    r_mem_mb:        4096
+
+# ---- Stage 6 ---------------------------------------------------------------
+# Reserved for downstream agent. Placeholder kept so contributors see the
+# full picture at a glance.
+# ---- Stage 6: Statistical analysis, publication figures & tables ----------
+# Populated 2026-07-17 by Agent 6. Consumes results/05_accuracy/{v}/accuracy_manifest.tsv
+# (46 cols x 120 rows) and produces publication-ready deliverables under
+# results/06_analysis/{v}/:
+#   figures/    6 PNG (300dpi) + 6 PDF (vector) for the manuscript
+#   tables/     5 TSV (bootstrap-CI CIF table, marginals, Wilcoxon,
+#               Kruskal-Wallis, S1 subgroup by superfamily)
+#   manuscript_snippets/  data_availability.md + availability_and_requirements.md
+#   qc/         analysis_invariants.txt + analysis_verdict.ok sentinel
+#
+# 22 real transcriptomes (Manuscript Fig 5 + Table 2) are OUT OF SCOPE for
+# Stage 6 (Ronda 3 Q12=C). Deferred to a future Stage 7 (Real-World
+# Validation) that will consume resources/real_transcriptomes/*.tsv.
+#
+# S0/S1/S3 semantics in publication figures:
+#   * Fig02_precision_vs_sensitivity + FigF1_by_superfamily -- S1 folds only
+#     (60 rows = 20 folds x 3 assemblers). S0/S3 excluded because held_out_label
+#     is not a biological superfamily there.
+#   * CIF, three-way, leakage, grimm-flag heatmap -- all 120 rows.
+analysis:
+  # Statistical tests -------------------------------------------------------
+  stats:
+    bootstrap:
+      R: 10000                  # number of resamples for boot::boot()
+      ci_conf: 0.95             # 95% percentile CI
+      seed: 20260717            # pinned for byte-deterministic tables
+    wilcoxon:
+      # Paired sign-rank across strategies. Pairs are joined by
+      # (fold_id, assembler) but only where both strategies contain that
+      # fold_id (S0 vs S1 has NO overlap by design; the "paired" test then
+      # falls back to Mann-Whitney U -- reported as such in the TSV).
+      pairs: [["s0_vfold_random", "s1_loso"],
+              ["s0_vfold_random", "s3_nri"],
+              ["s1_loso",         "s3_nri"]]
+      p_adjust_method: "holm"
+    kruskal_wallis:
+      # Global assembler effect on F1 across all 120 folds.
+      posthoc: "dunn"           # Dunn's test if KW p < 0.05
+      posthoc_p_adjust: "holm"
+
+  # Bootstrap CI table (headline Table 1) -----------------------------------
+  cif_table:
+    metrics: ["mean_CIF", "median_CIF", "mean_F1", "median_F1"]
+    show_ci_for: ["mean_CIF", "mean_F1"]
+
+  # S1 subgroup analysis by superfamily -------------------------------------
+  subgroup_by_sf:
+    min_folds: 5                # SFs with fewer folds excluded from marginal table
+
+  # Figures -----------------------------------------------------------------
+  figures:
+    dpi: 300
+    formats: ["png", "pdf"]     # PNG raster + PDF vector, both emitted per figure
+    # Assembler display palette. Order defines the factor levels in legends
+    # and the colour assignment; keep in sync with the enabled_assemblers()
+    # from Stage 4 (config.assembly.assemblers.*.enabled).
+    palette:
+      trinity:    "#5B1A18"
+      rnaspades:  "#FD6467"
+      rnabloom:   "#F1BB7B"
+    grimm_heatmap:
+      # Fig 6 axes and paneling (Ronda 3 Q10)
+      x_axis: "assembler"
+      y_axis: "strategy"
+      panels: ["grimm_type_1_flag", "grimm_type_2_flag"]
+      colour_scale: "viridis"
+      annotate_kN: true         # write "k/N" in each cell
+
+  # Manuscript snippets (Ronda 3 Q13 = D: emit .md, don't touch .docx) ------
+  manuscript_snippets:
+    format: "gigascience"       # controls heading levels + citation style
+    include_sha256: true        # lineage from Stages 1..5
+    zenodo_doi_placeholder: "10.5281/zenodo.XXXXXXX"
+    github_repo_placeholder:  "https://github.com/rjegr/ConotoxinBenchmark"
+
+  # Per-rule resource caps (M4 + 16GB budget) -------------------------------
+  resources:
+    r_threads:  2
+    r_mem_mb:   2048
+    py_threads: 1
+    py_mem_mb:  1024

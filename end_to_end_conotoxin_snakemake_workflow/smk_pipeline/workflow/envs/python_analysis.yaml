@@ -1,0 +1,18 @@
+# Conda environment for Stage 6 Python analysis scripts:
+#   * tables_publication.py             (paper-formatted TSVs from accuracy_manifest)
+#   * manuscript_data_availability.py   (auto-generated GigaScience "Data
+#                                        Availability" + "Availability and
+#                                        Requirements" .md snippets from
+#                                        config + sha256 lineage)
+#   * qc_analysis_invariants.py         (final PASS/FAIL gate)
+#
+# Kept intentionally minimal (pandas + pyyaml). None of the scripts touch
+# the manuscript.docx (Ronda 3 Q13 = D: emit .md snippets; user copy-pastes).
+name: conotoxinbenchmark-python-analysis
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - python=3.11
+  - pandas>=2.2
+  - pyyaml>=6.0             # read config.yaml for snippet templating
